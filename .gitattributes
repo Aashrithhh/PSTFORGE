@@ -1,0 +1,5 @@
+# Patch files must survive checkout byte-for-byte or `git apply` in the
+# Docker build fails on CRLF systems.
+*.patch -text
+# Committed PST fixtures are binary.
+*.pst binary

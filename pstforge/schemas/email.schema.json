@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/pstforge/pstforge/schemas/email.schema.json",
+  "title": "PSTforge email occurrence",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "pstforge_version", "processed_at", "email_id", "content_id", "message_id",
+    "conversation_id", "in_reply_to", "references", "parent_email_id",
+    "source_pst", "folder_path", "subject", "sender", "recipients",
+    "recipients_source", "sent_timestamp", "received_timestamp",
+    "timestamp_tz_assumed", "plain_text_body", "html_body", "flags",
+    "importance", "categories", "internet_headers", "is_duplicate",
+    "duplicate_of", "attachments"
+  ],
+  "properties": {
+    "pstforge_version": { "type": "string" },
+    "processed_at": { "type": "string", "format": "date-time" },
+    "email_id": { "$ref": "#/$defs/uuid" },
+    "content_id": { "$ref": "#/$defs/uuid" },
+    "message_id": { "type": ["string", "null"] },
+    "conversation_id": { "type": ["string", "null"] },
+    "in_reply_to": { "type": ["string", "null"] },
+    "references": { "type": "array", "items": { "type": "string" } },
+    "parent_email_id": {
+      "oneOf": [{ "$ref": "#/$defs/uuid" }, { "type": "null" }],
+      "description": "Occurrence id of the containing email for nested .msg/.eml/archive items; null for top-level items. Containment linkage — distinct from in_reply_to/references (reply threading)."
+    },
+    "source_pst": { "type": "string", "description": "Filename of the originating PST." },
+    "folder_path": { "type": "string" },
+    "subject": { "type": "string" },
+    "sender": { "$ref": "#/$defs/address" },
+    "recipients": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["to", "cc", "bcc"],
+      "properties": {
+        "to": { "type": "array", "items": { "$ref": "#/$defs/address" } },
+        "cc": { "type": "array", "items": { "$ref": "#/$defs/address" } },
+        "bcc": { "type": "array", "items": { "$ref": "#/$defs/address" } }
+      }
+    },
+    "recipients_source": {
+      "enum": ["mapi_table", "transport_headers", "display_fields", "unavailable"],
+      "description": "Where recipient data came from, in fidelity order. SMTP addresses are never fabricated; bcc is only guaranteed from the MAPI recipient table."
+    },
+    "sent_timestamp": { "type": ["string", "null"], "format": "date-time" },
+    "received_timestamp": { "type": ["string", "null"], "format": "date-time" },
+    "timestamp_tz_assumed": {
+      "type": "boolean",
+      "description": "True when the source lacked timezone information and UTC was assumed."
+    },
+    "plain_text_body": { "type": "string" },
+    "html_body": { "type": "string" },
+    "flags": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["read", "flagged"],
+      "properties": {
+        "read": { "type": "boolean" },
+        "flagged": { "type": "boolean" }
+      }
+    },
+    "importance": { "enum": ["high", "normal", "low"] },
+    "categories": { "type": "array", "items": { "type": "string" } },
+    "internet_headers": {
+      "type": "object",
+      "additionalProperties": {
+        "oneOf": [
+          { "type": "string" },
+          { "type": "array", "items": { "type": "string" } }
+        ]
+      }
+    },
+    "is_duplicate": { "type": "boolean" },
+    "duplicate_of": {
+      "oneOf": [{ "$ref": "#/$defs/uuid" }, { "type": "null" }],
+      "description": "email_id of the canonical occurrence when is_duplicate is true."
+    },
+    "attachments": { "type": "array", "items": { "$ref": "#/$defs/attachment" } }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "address": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "email"],
+      "properties": {
+        "name": { "type": ["string", "null"] },
+        "email": {
+          "type": ["string", "null"],
+          "description": "SMTP address when reliably known; null otherwise (never inferred from display strings)."
+        }
+      }
+    },
+    "attachment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "attachment_id", "parent_attachment_id", "archive_path", "filename",
+        "detected_type", "type", "size_bytes", "content_hash", "has_macros",
+        "extracted_text", "extraction_method", "ocr_cache_hit", "confidence",
+        "confidence_granularity", "status", "reason"
+      ],
+      "properties": {
+        "attachment_id": { "$ref": "#/$defs/uuid" },
+        "parent_attachment_id": {
+          "oneOf": [{ "$ref": "#/$defs/uuid" }, { "type": "null" }],
+          "description": "Set for attachments extracted from an archive attachment."
+        },
+        "archive_path": {
+          "type": ["string", "null"],
+          "description": "Member path inside the containing archive, when applicable."
+        },
+        "filename": { "type": ["string", "null"] },
+        "detected_type": {
+          "type": "string",
+          "description": "MIME type or descriptor determined from magic bytes."
+        },
+        "type": {
+          "enum": ["scanned_pdf", "native_pdf", "image", "office", "nested_email", "archive", "text", "unknown"]
+        },
+        "size_bytes": { "type": "integer", "minimum": 0 },
+        "content_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "has_macros": { "type": "boolean" },
+        "extracted_text": { "type": ["string", "null"] },
+        "extraction_method": { "enum": ["ocr", "native", "none"] },
+        "ocr_cache_hit": { "type": "boolean" },
+        "confidence": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "confidence_granularity": { "enum": ["word", "page", null] },
+        "status": { "enum": ["success", "skipped", "failed"] },
+        "reason": { "type": ["string", "null"] }
+      }
+    }
+  }
+}
