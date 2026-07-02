@@ -1,0 +1,59 @@
+# PSTforge configuration example.
+# ${VAR} placeholders expand from the environment / .env file.
+
+ocr:
+  provider: none               # SAFE DEFAULT. 'mistral' enables CLOUD OCR (data leaves your machine).
+  model: mistral-ocr-4-0       # or mistral-ocr-latest
+  api_key: ${MISTRAL_API_KEY}
+  max_retries: 3
+  retry_base_delay: 2
+  concurrent_requests: 5
+  timeout_seconds: 60
+  min_ocr_image_px: 200        # skip images smaller than 200x200 px
+  min_ocr_image_kb: 10         # skip images smaller than 10 KB
+
+input:
+  path: ./exports              # a single .pst file or a folder of .pst files
+  validate_before_processing: true
+
+pipeline:
+  max_attachment_size_mb: 100
+  recursion_depth: 10
+  checkpoint_interval: 1000
+  parser_workers: 4
+  queue_maxsize: 1000          # bounded queue / backpressure
+  supported_formats:
+    images: [png, jpg, jpeg, tiff, tif, bmp, gif, heic]
+    documents: [pdf, docx, xlsx, pptx, txt, csv]   # legacy .doc/.xls/.ppt skipped in v1
+    nested: [msg, eml]
+    archives: [zip]
+  skip_on_password_protected: true
+
+archive_safety:
+  max_archive_expanded_mb: 500
+  max_archive_file_count: 1000
+  max_compression_ratio: 100
+
+limits:
+  max_ocr_requests_per_run: 0        # 0 = unlimited
+  max_ocr_pages_per_run: 0           # 0 = unlimited
+  max_estimated_cost_usd: 25         # cost guard ON by default
+  price_per_1000_pages_usd: 4        # pricing changes; keep configurable
+
+deduplication:
+  enabled: true
+  backend: sqlite
+  db_path: ./pstforge_state.db
+
+output:
+  directory: ./output
+  shard_by_prefix: true              # output/ab/{email_id}.json
+  emit_manifest: true
+  pretty_json: true
+  report_filename: pipeline_report.json
+
+logging:
+  level: INFO
+  structured: true
+  log_file: ./pstforge.log
+  progress_interval_seconds: 30      # periodic processed/total + ETA line

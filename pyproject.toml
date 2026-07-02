@@ -1,0 +1,105 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pstforge"
+version = "0.1.0"
+description = "Parse Microsoft Purview .pst email archives to structured JSON at enterprise scale, with optional Mistral OCR for attachments"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [{ name = "PSTforge contributors" }]
+keywords = ["pst", "email", "outlook", "purview", "ediscovery", "ocr", "libpff"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Information Technology",
+    "Intended Audience :: Legal Industry",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Communications :: Email",
+    "Topic :: Text Processing :: Indexing",
+]
+dependencies = [
+    "click",
+    "pyyaml",
+    "python-dotenv",
+    "charset-normalizer",
+    "structlog",
+    "jsonschema",
+    "pydantic>=2",
+    "puremagic",
+]
+
+[project.optional-dependencies]
+ocr = ["mistralai", "aiohttp"]
+office = [
+    "python-docx",
+    "openpyxl",
+    "python-pptx",
+    "extract-msg",
+    "pdfminer.six",
+    "pikepdf",
+    "olefile",
+    "pillow",
+    "pillow-heif",
+]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "pytest-cov",
+    "ruff",
+    "mypy",
+    "jsonschema",
+    "responses",
+    "aioresponses",
+]
+# NO 'pst' extra, NO 'all' extra — the PST binding (libpff-python + native libpff)
+# is a system/native dependency. `pip install pypff` installs an UNRELATED package.
+# Use the provided Dockerfile or see docs/troubleshooting.md.
+
+[project.scripts]
+pstforge = "pstforge.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/pstforge/pstforge"
+Documentation = "https://github.com/pstforge/pstforge/tree/main/docs"
+Changelog = "https://github.com/pstforge/pstforge/blob/main/CHANGELOG.md"
+
+[tool.hatch.build.targets.wheel]
+packages = ["pstforge"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"pstforge/schemas" = "pstforge/schemas"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+ignore = ["SIM108"]
+
+[tool.mypy]
+python_version = "3.10"
+warn_return_any = true
+warn_unused_ignores = true
+disallow_untyped_defs = true
+ignore_missing_imports = true
+exclude = ["spike/", "tests/", "examples/"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+addopts = "-q"
+markers = [
+    "integration: tests that need a real PST fixture and working libpff (deselect with '-m \"not integration\"')",
+]
+
+[tool.coverage.run]
+source = ["pstforge"]
+omit = ["pstforge/parser.py"]  # exercised only in Docker integration runs (needs libpff)

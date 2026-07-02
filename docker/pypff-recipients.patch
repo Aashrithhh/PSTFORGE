@@ -1,0 +1,131 @@
+diff --git a/pypff/pypff_message.c b/pypff/pypff_message.c
+index 56060da..8028363 100644
+--- a/pypff/pypff_message.c
++++ b/pypff/pypff_message.c
+@@ -163,6 +163,15 @@ PyMethodDef pypff_message_object_methods[] = {
+ 	  "\n"
+ 	  "Retrieves a specific attachment." },
+ 
++	/* Functions to access the recipients */
++
++	{ "get_recipients",
++	  (PyCFunction) pypff_message_get_recipients,
++	  METH_NOARGS,
++	  "get_recipients() -> Object or None\n"
++	  "\n"
++	  "Retrieves the recipients." },
++
+ 	/* Sentinel */
+ 	{ NULL, NULL, 0, NULL }
+ };
+@@ -249,6 +258,12 @@ PyGetSetDef pypff_message_object_get_set_definitions[] = {
+ 	  "The attachments",
+ 	  NULL },
+ 
++	{ "recipients",
++	  (getter) pypff_message_get_recipients,
++	  (setter) 0,
++	  "The recipients.",
++	  NULL },
++
+ 	/* Sentinel */
+ 	{ NULL, NULL, NULL, NULL, NULL }
+ };
+@@ -1883,3 +1898,82 @@ PyObject *pypff_message_get_attachments(
+ 	return( sub_items_object );
+ }
+ 
++/* Retrieves the recipients from the message
++ * Returns a Python object if successful, Py_None if not available or NULL on error
++ */
++PyObject *pypff_message_get_recipients(
++           pypff_item_t *pypff_item,
++           PyObject *arguments PYPFF_ATTRIBUTE_UNUSED )
++{
++	libcerror_error_t *error  = NULL;
++	libpff_item_t *sub_item   = NULL;
++	PyObject *sub_item_object = NULL;
++	static char *function     = "pypff_message_get_recipients";
++	int result                = 0;
++
++	PYPFF_UNREFERENCED_PARAMETER( arguments )
++
++	if( pypff_item == NULL )
++	{
++		PyErr_Format(
++		 PyExc_TypeError,
++		 "%s: invalid item.",
++		 function );
++
++		return( NULL );
++	}
++	Py_BEGIN_ALLOW_THREADS
++
++	result = libpff_message_get_recipients(
++	          pypff_item->item,
++	          &sub_item,
++	          &error );
++
++	Py_END_ALLOW_THREADS
++
++	if( result == -1 )
++	{
++		pypff_error_raise(
++		 error,
++		 PyExc_IOError,
++		 "%s: unable to retrieve recipients.",
++		 function );
++
++		libcerror_error_free(
++		 &error );
++
++		goto on_error;
++	}
++	else if( result == 0 )
++	{
++		Py_IncRef(
++		 Py_None );
++
++		return( Py_None );
++	}
++	sub_item_object = pypff_item_new(
++	                   &pypff_item_type_object,
++	                   sub_item,
++	                   (PyObject *) pypff_item->parent_object );
++
++	if( sub_item_object == NULL )
++	{
++		PyErr_Format(
++		 PyExc_MemoryError,
++		 "%s: unable to create recipients object.",
++		 function );
++
++		goto on_error;
++	}
++	return( sub_item_object );
++
++on_error:
++	if( sub_item != NULL )
++	{
++		libpff_item_free(
++		 &sub_item,
++		 NULL );
++	}
++	return( NULL );
++}
++
+diff --git a/pypff/pypff_message.h b/pypff/pypff_message.h
+index ed5c626..86e80fc 100644
+--- a/pypff/pypff_message.h
++++ b/pypff/pypff_message.h
+@@ -112,6 +112,10 @@ PyObject *pypff_message_get_attachments(
+            pypff_item_t *pypff_item,
+            PyObject *arguments );
+ 
++PyObject *pypff_message_get_recipients(
++           pypff_item_t *pypff_item,
++           PyObject *arguments );
++
+ #if defined( __cplusplus )
+ }
+ #endif

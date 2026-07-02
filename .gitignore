@@ -1,0 +1,40 @@
+# Secrets / local config
+.env
+
+# State and outputs
+*.db
+*.db-wal
+*.db-shm
+output/
+pstforge.log
+*.log
+
+# Temp roots
+pstforge-tmp-*/
+tmp/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Spike throwaway outputs (keep probe scripts + capability report)
+spike/out/
+spike/run*.json
+spike/b2_run*.json
+spike/p1_run*.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .[dev,ocr,office]
+      - run: ruff check .
+      - run: mypy pstforge
+
+  unit:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.10", "3.11", "3.12"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install -e .[dev,ocr,office]
+      # Unit tests never require libpff; live-PST integration tests are
+      # conditionally skipped when pypff is absent.
+      - run: pytest -m "not integration" --cov=pstforge --cov-fail-under=80
+
+  integration:
+    # libpff via Docker on Linux only; runs the live-PST integration suite.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t pstforge .
+      - run: >
+          docker run --rm -v "$PWD:/repo" -w /repo pstforge
+          sh -c "pip install -e .[dev,ocr,office] && pytest tests"
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .[ocr,office] pip-audit
+      - run: pip-audit
