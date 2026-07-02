@@ -13,12 +13,13 @@ other field reads fine), so extraction guards per FIELD, not per message.
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from email.parser import HeaderParser
 from email.utils import getaddresses
 from pathlib import Path
-from typing import Any, Callable, Iterator
+from typing import Any
 
 import structlog
 
@@ -304,10 +305,10 @@ def validate_pst(pst_path: Path) -> dict[str, Any]:
         }
         return info
     finally:
-        try:
+        import contextlib
+
+        with contextlib.suppress(OSError):
             handle.close()
-        except OSError:
-            pass
 
 
 def _count_messages(folder: Any) -> int:
@@ -332,7 +333,7 @@ class PSTParser:
         self.pst_path = pst_path
         self._file: Any = None
 
-    def __enter__(self) -> "PSTParser":
+    def __enter__(self) -> PSTParser:
         self._file = self._pypff.file()
         try:
             self._file.open(str(self.pst_path))
@@ -590,11 +591,86 @@ class PSTParser:
             detected_kind=detected_kind,
         )
 
-    def read_attachment_to(self, message_intrinsic_id: int, index: int, target: Path) -> int:
-        """Pass 2: stream one attachment's bytes to ``target``; returns bytes written."""
-        message = self._find_message(message_intrinsic_id)
+    def iter_message_handles(
+        self, *, max_depth: int = 10
+    ) -> Iterator[tuple[Any, ParsedEmail]]:
+        """Pass 2 traversal: yields (live pypff message, ParsedEmail) pairs in a
+        single walk so the caller can stream attachment bytes while the handle
+        is current. Attachment hashing is deferred to write time (single read).
+        """
+        root = self._file.get_root_folder()
+        folder_counter = [0]
+        yield from self._walk_handles(root, "", folder_counter, max_depth)
+
+    def _walk_handles(
+        self, folder: Any, path: str, folder_counter: list[int], max_depth: int
+    ) -> Iterator[tuple[Any, ParsedEmail]]:
+        name = _safe(folder, "get_name") or ""
+        here = f"{path}/{name}" if name else path
+        folder_index = folder_counter[0]
+        folder_counter[0] += 1
+
+        try:
+            message_count = folder.number_of_sub_messages
+        except OSError:
+            message_count = 0
+        for ordinal in range(message_count):
+            try:
+                message = folder.get_sub_message(ordinal)
+                parsed = self._parse_message(message, here, folder_index, ordinal, False)
+            except OSError as exc:
+                logger.warning("message_unreadable", folder_index=folder_index,
+                               item_ordinal=ordinal, error=str(exc)[:120])
+                continue
+            yield message, parsed
+            yield from self._walk_embedded_handles(message, parsed, max_depth)
+
+        try:
+            subfolder_count = folder.number_of_sub_folders
+        except OSError:
+            subfolder_count = 0
+        for index in range(subfolder_count):
+            try:
+                subfolder = folder.get_sub_folder(index)
+            except OSError:
+                continue
+            yield from self._walk_handles(subfolder, here, folder_counter, max_depth)
+
+    def _walk_embedded_handles(
+        self, message: Any, parent: ParsedEmail, max_depth: int
+    ) -> Iterator[tuple[Any, ParsedEmail]]:
+        if parent.depth + 1 > max_depth:
+            return
+        for meta in parent.attachments:
+            if not meta.is_embedded_message:
+                continue
+            try:
+                attachment = message.get_attachment(meta.index)
+                sub_message = attachment.get_sub_item(0)
+                nested = self._parse_message(
+                    sub_message, parent.folder_path, parent.folder_traversal_index,
+                    parent.item_ordinal, False,
+                )
+            except (OSError, IndexError, ValueError) as exc:
+                logger.warning("embedded_message_unreadable",
+                               parent_intrinsic=str(parent.intrinsic_id),
+                               attachment_index=meta.index, error=str(exc)[:120])
+                continue
+            nested.intrinsic_id = f"{parent.intrinsic_id}/att{meta.record_id}"
+            nested.parent_intrinsic = str(parent.intrinsic_id)
+            nested.depth = parent.depth + 1
+            yield sub_message, nested
+            yield from self._walk_embedded_handles(sub_message, nested, max_depth)
+
+    @staticmethod
+    def write_attachment(message: Any, index: int, target: Path) -> tuple[int, str, bytes]:
+        """Stream one attachment to ``target``; returns (bytes, sha256, head)."""
+        import hashlib
+
         attachment = message.get_attachment(index)
         size = attachment.get_size()
+        digest = hashlib.sha256()
+        head = b""
         written = 0
         with target.open("wb") as sink:
             remaining = size
@@ -602,25 +678,13 @@ class PSTParser:
                 chunk = attachment.read_buffer(min(remaining, 1024 * 1024))
                 if not chunk:
                     break
+                if not head:
+                    head = chunk[:8192]
+                digest.update(chunk)
                 sink.write(chunk)
                 written += len(chunk)
                 remaining -= len(chunk)
-        return written
-
-    def _find_message(self, intrinsic_id: int) -> Any:
-        for parsed_folder in self._iter_folders(self._file.get_root_folder()):
-            try:
-                count = parsed_folder.number_of_sub_messages
-            except OSError:
-                continue
-            for ordinal in range(count):
-                try:
-                    message = parsed_folder.get_sub_message(ordinal)
-                    if message.get_identifier() == intrinsic_id:
-                        return message
-                except OSError:
-                    continue
-        raise PSTValidationError(f"message {intrinsic_id} not found in {self.pst_path.name}")
+        return written, digest.hexdigest(), head
 
     def _iter_folders(self, folder: Any) -> Iterator[Any]:
         yield folder

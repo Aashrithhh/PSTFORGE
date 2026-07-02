@@ -117,10 +117,9 @@ class TestTempHygiene:
 
     def test_temp_root_removed_on_exception(self):
         captured = {}
-        with pytest.raises(RuntimeError):
-            with run_temp_root() as root:
-                captured["root"] = root
-                raise RuntimeError("boom")
+        with pytest.raises(RuntimeError), run_temp_root() as root:
+            captured["root"] = root
+            raise RuntimeError("boom")
         assert not captured["root"].exists()
 
     def test_leftover_detection_and_cleanup(self, monkeypatch, tmp_path):

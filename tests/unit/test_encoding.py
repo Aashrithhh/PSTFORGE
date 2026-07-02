@@ -10,7 +10,7 @@ class TestDeclaredCharset:
         assert result.fallback_level == 0
 
     def test_wrong_declared_charset_falls_through(self):
-        data = "こんにちは世界、これはテストです。日本語のテキスト。".encode("utf-8")
+        data = "こんにちは世界、これはテストです。日本語のテキスト。".encode()
         result = decode_bytes(data, "ascii")
         assert result.fallback_level >= 1
         assert "こんにちは" in result.text
@@ -23,7 +23,7 @@ class TestDeclaredCharset:
 
 class TestDetection:
     def test_utf8_detected_without_declaration(self):
-        data = "Résumé attaché — été".encode("utf-8")
+        data = "Résumé attaché — été".encode()
         result = decode_bytes(data)
         assert "Résumé" in result.text
 

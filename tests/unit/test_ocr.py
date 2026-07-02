@@ -1,6 +1,5 @@
 """OCR adapters: noop behavior and Mistral retry/parse logic via aioresponses."""
 import asyncio
-from pathlib import Path
 
 import pytest
 from aioresponses import aioresponses

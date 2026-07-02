@@ -47,7 +47,7 @@ class OCRConfig(_StrictModel):
     min_ocr_image_kb: int = Field(default=10, ge=0)
 
     @model_validator(mode="after")
-    def _require_key_for_cloud(self) -> "OCRConfig":
+    def _require_key_for_cloud(self) -> OCRConfig:
         if self.provider == "mistral" and not self.api_key:
             raise ValueError(
                 "ocr.provider is 'mistral' but ocr.api_key is empty. "

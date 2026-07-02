@@ -85,6 +85,10 @@ target-version = "py310"
 select = ["E", "F", "W", "I", "UP", "B", "SIM"]
 ignore = ["SIM108"]
 
+[tool.ruff.lint.per-file-ignores]
+# Throwaway feasibility probes (§0) — not production code.
+"spike/*" = ["E501", "F841", "SIM105", "B007"]
+
 [tool.mypy]
 python_version = "3.10"
 warn_return_any = true

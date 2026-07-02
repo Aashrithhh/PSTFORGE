@@ -45,6 +45,40 @@ class PSTIndexResult:
     error: str | None = None
 
 
+def compute_occurrence_ids(
+    parsed,  # type: ignore[no-untyped-def]
+    fingerprint: str,
+    email_ids_by_intrinsic: dict[str, str],
+) -> tuple[str, str, str | None]:
+    """Derive (email_id, content_id, parent_email_id) for a parsed message.
+
+    The SINGLE code path for identity in both passes — Pass 2 must reproduce
+    Pass-1 ids bit-for-bit or resume and dedup fall apart.
+    """
+    parent_email_id = (
+        email_ids_by_intrinsic.get(parsed.parent_intrinsic)
+        if parsed.parent_intrinsic
+        else None
+    )
+    occurrence_email_id = email_id(fingerprint, parsed.intrinsic_id, parent_email_id)
+    email_ids_by_intrinsic[str(parsed.intrinsic_id)] = occurrence_email_id
+
+    # Dedup key material: recipient SMTP when known, else the display name —
+    # hash input only, never output fabrication.
+    recipient_keys = [
+        (recipient.email or recipient.name or "") for recipient in parsed.recipients
+    ]
+    occurrence_content_id = content_id(
+        parsed.message_id,
+        parsed.sender_email,
+        [key for key in recipient_keys if key],
+        parsed.subject,
+        parsed.sent_timestamp,
+        normalized_body_hash(parsed.plain_text_body, parsed.html_body),
+    )
+    return occurrence_email_id, occurrence_content_id, parent_email_id
+
+
 def index_single_pst(args: tuple[str, int]) -> PSTIndexResult:
     """Worker entry point (module-level: picklable under spawn)."""
     pst_path_str, max_depth = args
@@ -59,29 +93,8 @@ def index_single_pst(args: tuple[str, int]) -> PSTIndexResult:
     try:
         with PSTParser(pst_path) as parser:
             for parsed in parser.iter_messages(hash_attachments=True, max_depth=max_depth):
-                parent_email_id = (
-                    email_ids_by_intrinsic.get(parsed.parent_intrinsic)
-                    if parsed.parent_intrinsic
-                    else None
-                )
-                occurrence_email_id = email_id(
-                    fingerprint, parsed.intrinsic_id, parent_email_id
-                )
-                email_ids_by_intrinsic[str(parsed.intrinsic_id)] = occurrence_email_id
-
-                # Dedup key material: recipient SMTP when known, else the
-                # display name — hash input only, never output fabrication.
-                recipient_keys = [
-                    (recipient.email or recipient.name or "")
-                    for recipient in parsed.recipients
-                ]
-                occurrence_content_id = content_id(
-                    parsed.message_id,
-                    parsed.sender_email,
-                    [key for key in recipient_keys if key],
-                    parsed.subject,
-                    parsed.sent_timestamp,
-                    normalized_body_hash(parsed.plain_text_body, parsed.html_body),
+                occurrence_email_id, occurrence_content_id, parent_email_id = (
+                    compute_occurrence_ids(parsed, fingerprint, email_ids_by_intrinsic)
                 )
                 result.rows.append(
                     OccurrenceRow(

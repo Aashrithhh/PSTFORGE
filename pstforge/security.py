@@ -6,6 +6,7 @@ filenames, member paths, declared sizes, or compression metadata.
 from __future__ import annotations
 
 import atexit
+import contextlib
 import logging
 import os
 import re
@@ -14,10 +15,10 @@ import signal
 import stat
 import tempfile
 import zipfile
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterator
 from uuid import uuid4
 
 _TEMP_PREFIX = "pstforge-tmp-"
@@ -190,11 +191,9 @@ def _install_cleanup_handlers() -> None:
             else:
                 signal.default_int_handler(sig, frame)  # type: ignore[arg-type]
 
-        try:
+        # Not the main thread / unsupported platform: atexit still applies.
+        with contextlib.suppress(ValueError, OSError):
             signal.signal(signum, _handler)
-        except (ValueError, OSError):
-            # Not the main thread / unsupported platform: atexit still applies.
-            pass
 
 
 @contextmanager
