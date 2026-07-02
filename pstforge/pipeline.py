@@ -338,7 +338,8 @@ def _parse_eml_file(path: Path, temp_dir: Path) -> NestedEmailData:
             continue
         disposition = str(part.get_content_disposition() or "")
         content_type = part.get_content_type()
-        payload = part.get_payload(decode=True) or b""
+        raw_payload = part.get_payload(decode=True)
+        payload = raw_payload if isinstance(raw_payload, bytes) else b""
         if disposition == "attachment" or (disposition == "inline" and part.get_filename()):
             target = temp_dir / uuid4().hex
             target.write_bytes(payload)
@@ -375,7 +376,7 @@ def _parse_eml_file(path: Path, temp_dir: Path) -> NestedEmailData:
 def _parse_msg_file(path: Path, temp_dir: Path) -> NestedEmailData:
     import extract_msg
 
-    message = extract_msg.openMsg(str(path))
+    message: Any = extract_msg.openMsg(str(path))  # extract-msg ships no type stubs
     try:
         recipients: list[Recipient] = []
         kind_map = {1: "to", 2: "cc", 3: "bcc"}

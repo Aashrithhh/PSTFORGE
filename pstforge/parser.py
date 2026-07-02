@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from email.parser import HeaderParser
 from email.utils import getaddresses
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -140,7 +141,7 @@ def parse_internet_headers(raw_headers: str | None) -> dict[str, Any]:
 def _header(headers: dict[str, Any], name: str) -> str | None:
     for key, value in headers.items():
         if key.lower() == name.lower():
-            return value[0] if isinstance(value, list) else value
+            return str(value[0]) if isinstance(value, list) else str(value)
     return None
 
 
@@ -168,15 +169,11 @@ def resolve_recipients(
         recipients = []
         for row in mapi_rows:
             email = row.get("smtp")
-            if not email and row.get("addrtype", "").upper() == "SMTP":
+            if not email and str(row.get("addrtype", "")).upper() == "SMTP":
                 email = row.get("email")
-            recipients.append(
-                Recipient(
-                    name=row.get("name"),
-                    email=email or None,
-                    kind=kind_map.get(row.get("type"), "to"),
-                )
-            )
+            row_type = row.get("type")
+            kind = kind_map.get(row_type, "to") if isinstance(row_type, int) else "to"
+            recipients.append(Recipient(name=row.get("name"), email=email or None, kind=kind))
         if recipients:
             return recipients, "mapi_table"
 
@@ -219,8 +216,9 @@ def timestamp_to_iso(value: datetime | None) -> tuple[str | None, bool]:
     return value.isoformat(), False
 
 
-def importance_label(value: int | None) -> str:
-    return {0: "low", 1: "normal", 2: "high"}.get(value if value is not None else 1, "normal")
+def importance_label(value: Any) -> str:
+    key = value if isinstance(value, int) else 1
+    return {0: "low", 1: "normal", 2: "high"}.get(key, "normal")
 
 
 # --------------------------------------------------------------------------
@@ -312,7 +310,7 @@ def validate_pst(pst_path: Path) -> dict[str, Any]:
 
 
 def _count_messages(folder: Any) -> int:
-    total = folder.number_of_sub_messages
+    total = int(folder.number_of_sub_messages)
     for index in range(folder.number_of_sub_folders):
         total += _count_messages(folder.get_sub_folder(index))
     return total
@@ -542,8 +540,10 @@ class PSTParser:
         attachment_count = grab("number_of_attachments",
                                 lambda: message.number_of_attachments) or 0
         for index in range(attachment_count):
-            meta = grab(f"attachment_{index}",
-                        lambda i=index: self._attachment_meta(message, i, hash_attachments))
+            meta = grab(
+                f"attachment_{index}",
+                partial(self._attachment_meta, message, index, hash_attachments),
+            )
             if meta is not None:
                 parsed.attachments.append(meta)
         return parsed

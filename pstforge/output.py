@@ -172,7 +172,8 @@ def load_schema(name: str) -> dict[str, Any]:
     text = (
         resources.files("pstforge.schemas").joinpath(f"{name}.schema.json").read_text("utf-8")
     )
-    return json.loads(text)
+    schema: dict[str, Any] = json.loads(text)
+    return schema
 
 
 def validate_email_payload(payload: dict[str, Any]) -> None:

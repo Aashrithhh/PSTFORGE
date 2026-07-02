@@ -166,7 +166,7 @@ class StateDB:
             yield OccurrenceRow(*row)
 
     def occurrence_count(self) -> int:
-        return self._conn.execute("SELECT COUNT(*) FROM occurrences").fetchone()[0]
+        return int(self._conn.execute("SELECT COUNT(*) FROM occurrences").fetchone()[0])
 
     def clear_occurrences_for_pst(self, fingerprint: str) -> None:
         """Re-index support: a PST restarted in Pass 1 replaces its old rows."""
@@ -218,7 +218,7 @@ class StateDB:
         }
 
     def completed_count(self) -> int:
-        return self._conn.execute("SELECT COUNT(*) FROM completed_emails").fetchone()[0]
+        return int(self._conn.execute("SELECT COUNT(*) FROM completed_emails").fetchone()[0])
 
     # -- OCR cache --------------------------------------------------------------
 
@@ -245,7 +245,7 @@ class StateDB:
         self._conn.commit()
 
     def ocr_cache_size(self) -> int:
-        return self._conn.execute("SELECT COUNT(*) FROM ocr_cache").fetchone()[0]
+        return int(self._conn.execute("SELECT COUNT(*) FROM ocr_cache").fetchone()[0])
 
     def close(self) -> None:
         self._conn.close()

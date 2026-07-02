@@ -10,11 +10,16 @@ handle — handles never cross the process boundary.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from multiprocessing import get_context
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import structlog
+
+if TYPE_CHECKING:
+    from pstforge.parser import ParsedEmail
 
 from pstforge.checkpoint import PASS_INDEX
 from pstforge.config import PSTForgeConfig
@@ -46,7 +51,7 @@ class PSTIndexResult:
 
 
 def compute_occurrence_ids(
-    parsed,  # type: ignore[no-untyped-def]
+    parsed: ParsedEmail,
     fingerprint: str,
     email_ids_by_intrinsic: dict[str, str],
 ) -> tuple[str, str, str | None]:
@@ -116,7 +121,7 @@ def index_single_pst(args: tuple[str, int]) -> PSTIndexResult:
     return result
 
 
-def _accumulate_stats(stats: Pass1Stats, parsed) -> None:  # type: ignore[no-untyped-def]
+def _accumulate_stats(stats: Pass1Stats, parsed: ParsedEmail) -> None:
     stats.emails += 1
     for meta in parsed.attachments:
         if meta.is_embedded_message:
@@ -172,6 +177,7 @@ def run_pass1(
     worker_args = [(str(path), config.pipeline.recursion_depth) for path in pending]
     workers = min(config.pipeline.parser_workers, len(pending))
 
+    outcomes: Iterable[PSTIndexResult]
     if workers == 1:
         outcomes = map(index_single_pst, worker_args)
     else:

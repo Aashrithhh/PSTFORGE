@@ -149,7 +149,7 @@ class MistralOCRAdapter(BaseOCRAdapter):
                 raise _FatalAPIError("upload response missing file id")
             return str(file_id)
 
-        return await self._with_retries("upload", attempt)
+        return str(await self._with_retries("upload", attempt))
 
     async def _signed_url(self, file_id: str) -> str:
         session = await self._get_session()
@@ -165,7 +165,7 @@ class MistralOCRAdapter(BaseOCRAdapter):
                 raise _FatalAPIError("signed-url response missing url")
             return str(url)
 
-        return await self._with_retries("signed_url", attempt)
+        return str(await self._with_retries("signed_url", attempt))
 
     async def _run_ocr(self, document_url: str, mime_type: str) -> dict[str, Any]:
         session = await self._get_session()
@@ -187,7 +187,8 @@ class MistralOCRAdapter(BaseOCRAdapter):
                 await self._raise_for_status(response)
                 return await response.json()
 
-        return await self._with_retries("ocr", attempt)
+        payload: dict[str, Any] = await self._with_retries("ocr", attempt)
+        return payload
 
     @staticmethod
     def _parse_response(payload: dict[str, Any]) -> tuple[str, float | None, str | None, int]:
