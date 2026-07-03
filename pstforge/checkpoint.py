@@ -44,10 +44,10 @@ class CheckpointSummary:
             (PASS_MATERIALIZE, self.pass2_progress),
         ):
             for info in progress.values():
-                lines.append(
-                    f"  [{pass_tag}] {info['filename']}: {info['status']} "
-                    f"({info['messages_indexed']} messages)"
-                )
+                line = f"  [{pass_tag}] {info['filename']}: {info['status']}"
+                if pass_tag == PASS_INDEX:
+                    line += f" ({info['messages_indexed']} messages)"
+                lines.append(line)
         return "\n".join(lines)
 
 

@@ -4,6 +4,21 @@
 
 PSTforge parses Microsoft Purview / Outlook `.pst` email archives into structured JSON at enterprise scale (100k+ emails), with optional OCR of attachments via Mistral OCR.
 
+## The problem it solves
+
+PST archives are difficult to process reliably at scale. They contain nested folders, duplicate messages, inconsistent metadata, corrupt records, and attachments that may require text extraction or OCR. Existing workflows often depend on Outlook, lose occurrence-level provenance, or cannot safely resume after processing failures.
+
+PSTforge turns those archives into deterministic, machine-readable JSON while preserving where each message occurred. It adds crash-safe checkpointing, content deduplication, attachment extraction, optional OCR, hostile-file protections, and auditable reports so PST data can be used in downstream search, migration, compliance, e-discovery, and analytics systems.
+
+## Use cases
+
+- E-discovery and legal review pipelines
+- Microsoft 365 and legacy email migrations
+- Compliance, retention, and audit processing
+- Search and retrieval indexing for archived email
+- Email analytics and structured dataset generation
+- Offline extraction of PST content, with optional cloud OCR when explicitly enabled
+
 - **Two-pass, deterministic deduplication** — every occurrence is written; one canonical copy per unique message content, chosen deterministically regardless of processing order.
 - **Crash-safe** — atomic writes, SQLite checkpointing, `--resume`.
 - **Hostile-input hardened** — magic-byte routing, zip-bomb/traversal limits, no macro execution, per-field corruption tolerance.

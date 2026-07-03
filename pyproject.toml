@@ -69,9 +69,9 @@ dev = [
 pstforge = "pstforge.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/pstforge/pstforge"
-Documentation = "https://github.com/pstforge/pstforge/tree/main/docs"
-Changelog = "https://github.com/pstforge/pstforge/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/Aashrithhh/PSTFORGE"
+Documentation = "https://github.com/Aashrithhh/PSTFORGE/tree/main/docs"
+Changelog = "https://github.com/Aashrithhh/PSTFORGE/blob/main/CHANGELOG.md"
 
 [tool.hatch.build.targets.wheel]
 packages = ["pstforge"]
