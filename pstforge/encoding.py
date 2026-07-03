@@ -57,7 +57,7 @@ def decode_bytes(
     if best is not None and best.encoding:
         try:
             text = data.decode(best.encoding)
-            logger.info(
+            logger.debug(
                 "charset_detected",
                 context_id=context_id,
                 encoding=best.encoding,
